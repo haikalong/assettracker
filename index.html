@@ -1,0 +1,511 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Assets Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: sticky header with scrollable tab bar; each tab is a stack of summary cards, charts and editable tables. */
+:root{
+  --bg:#f3f5f3; --surface:#ffffff; --surface2:#eaeeeb; --line:#d9dfdb;
+  --fg:#17211d; --muted:#5b6862; --accent:#0e6b61; --accent-fg:#ffffff; --accent-soft:#d6ebe7;
+  --pos:#17783f; --neg:#b93a2c; --warn:#a96a08;
+  --c1:#0e6b61; --c2:#d08a1f; --c3:#3a6ea5; --c4:#bd4f78; --c5:#7d8c22; --c6:#7b5ea7; --c7:#6a787e;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --head:'Space Grotesk','Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1412; --surface:#16201d; --surface2:#1d2a26; --line:#2a3a35;
+  --fg:#e6ede9; --muted:#9aaba3; --accent:#4cc2b2; --accent-fg:#06201c; --accent-soft:#17352f;
+  --pos:#4ccb86; --neg:#f0786a; --warn:#e2a23c;
+  --c1:#4cc2b2; --c2:#e6a63d; --c3:#6aa2dd; --c4:#e07aa0; --c5:#b3c24a; --c6:#a98ad6; --c7:#8fa0a6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1412; --surface:#16201d; --surface2:#1d2a26; --line:#2a3a35;
+  --fg:#e6ede9; --muted:#9aaba3; --accent:#4cc2b2; --accent-fg:#06201c; --accent-soft:#17352f;
+  --pos:#4ccb86; --neg:#f0786a; --warn:#e2a23c;
+  --c1:#4cc2b2; --c2:#e6a63d; --c3:#6aa2dd; --c4:#e07aa0; --c5:#b3c24a; --c6:#a98ad6; --c7:#8fa0a6; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 40px}
+.wrap{max-width:1180px;margin:0 auto}
+header.top{padding:18px 0 10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+h1{font-family:var(--head);font-size:24px;margin:0;letter-spacing:-.01em}
+.meta{color:var(--muted);font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.save{display:inline-flex;gap:6px;align-items:center}
+.save i{width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block}
+.save.ok i{background:var(--pos)} .save.err i{background:var(--neg)}
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:4px;overflow-x:auto;
+  border-bottom:1px solid var(--line);padding:6px 0;scrollbar-width:thin}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+nav.tabs button{flex:none;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:600;padding:8px 13px;border-radius:7px;cursor:pointer}
+nav.tabs button:hover{background:var(--surface2);color:var(--fg)}
+nav.tabs button[aria-current="page"]{background:var(--accent);color:var(--accent-fg)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+main{padding-top:18px;display:flex;flex-direction:column;gap:18px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))} .g3{grid-template-columns:repeat(3,minmax(0,1fr))} .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+@media(max-width:860px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.g21{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.g2,.g3,.g4{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.card h2{font-family:var(--head);font-size:15px;margin:0 0 12px;letter-spacing:.01em}
+.label{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.big{font-family:var(--head);font-size:clamp(28px,5vw,42px);font-weight:600;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.mid{font-family:var(--head);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:4px;overflow-wrap:anywhere}
+.sub{color:var(--muted);font-size:12.5px;margin-top:4px}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .flat{color:var(--muted)}
+.chip{display:inline-block;font-weight:600;font-size:12.5px;padding:1px 8px;border-radius:99px;background:var(--surface2);white-space:nowrap}
+.chip.pos{background:color-mix(in srgb,var(--pos) 15%,transparent)} .chip.neg{background:color-mix(in srgb,var(--neg) 15%,transparent)}
+.bar{height:14px;border-radius:7px;background:var(--surface2);overflow:hidden;margin:14px 0 6px}
+.bar>div{height:100%;background:var(--accent);border-radius:7px;min-width:2px}
+.prog{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--surface2);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right}
+tfoot td{font-weight:700;background:var(--surface2)}
+.tbl input,.tbl select,.tbl textarea{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:5px;padding:4px 6px;width:100%;min-width:5rem}
+.tbl input[type=number]{text-align:right;min-width:6.5rem}
+.tbl input[type=date]{min-width:9.5rem}
+.tbl input:hover,.tbl select:hover{border-color:var(--line)}
+.tbl input:focus,.tbl select:focus{border-color:var(--accent);background:var(--surface)}
+.tbl option{color:#17211d;background:#fff}
+input.f,select.f{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+.field label{display:block;margin-bottom:4px}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button.btn{font:inherit;font-weight:600;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+button.btn:hover{border-color:var(--accent);color:var(--accent)}
+button.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button.btn.pri:hover{color:var(--accent-fg);filter:brightness(1.08)}
+button.x{border:0;background:transparent;color:var(--muted);cursor:pointer;font:inherit;padding:4px 7px;border-radius:5px}
+button.x:hover{color:var(--neg);background:var(--surface2)} button.x.armed{color:#fff;background:var(--neg);font-size:12px}
+.sec{display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap;margin:6px 0 -4px}
+.sec h2{font-family:var(--head);font-size:17px;margin:0}
+.note{color:var(--muted);font-size:12.5px;max-width:75ch}
+.legend{display:flex;flex-direction:column;gap:7px;font-size:13px}
+.legend div{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.legend i{width:11px;height:11px;border-radius:3px;display:block}
+.legend span.v{font-variant-numeric:tabular-nums;text-align:right} .legend span.p{color:var(--muted);width:3.6em;text-align:right;font-variant-numeric:tabular-nums}
+.chartbox{position:relative;height:260px}
+.empty{padding:22px;text-align:center;color:var(--muted)}
+.liq{display:grid;gap:10px}
+.liq div.l{display:grid;grid-template-columns:90px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.liq .b{height:10px;background:var(--surface2);border-radius:5px;overflow:hidden}.liq .b>div{height:100%;background:var(--accent)}
+.journal{display:flex;flex-direction:column;gap:12px}
+.journal .card textarea{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 8px;width:100%;min-height:64px;resize:vertical}
+.journal .card .grid{margin-top:10px}
+.hc-in{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.hc-in{grid-template-columns:1fr}}
+footer{color:var(--muted);font-size:12px;margin-top:10px}
+@media(prefers-reduced-motion:no-preference){.bar>div{transition:width .4s}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Assets Tracker</h1>
+    <div class="meta">
+      <span id="today"></span>
+      <span class="save" id="save"><i></i><span>Memuat…</span></span>
+      <button class="btn pri" id="btn-prices" type="button">Perbarui harga crypto &amp; kurs</button>
+    </div>
+  </header>
+  <p class="note" id="price-msg" role="status" style="margin:0 0 8px"></p>
+  <nav class="tabs" id="tabs" aria-label="Menu"></nav>
+  <main id="view"></main>
+  <footer>Harga crypto dan kurs USD/IDR diambil dari CoinMarketCap dan Alpha Vantage lewat tombol di atas. Harga saham IDX tidak tersedia di sumber itu, jadi diisi manual di kolom "Harga terakhir". Semua total dihitung ulang otomatis.</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const DEFAULT = {"v": 1, "target": 300000000, "usdidr": 18212.1, "updated": "2026-11-12", "cash": [{"desc": "Dana Darurat", "amt": 4596000.0, "liq": "Very Liquid", "type": "Dana Darurat", "note": "BSI"}, {"desc": "Emas Pegadaian", "amt": 2282500.0, "liq": "Non Liquid", "type": "Emas", "note": "Tring Pegadaian"}, {"desc": "Reksadana Tabungan", "amt": 8000000.0, "liq": "Semi Liquid", "type": "Dana Darurat", "note": ""}, {"desc": "Reksadana Pensiun", "amt": 1400000.0, "liq": "Semi Liquid", "type": "Dana Darurat", "note": ""}, {"desc": "Talangan", "amt": 3300000.0, "liq": "Non Liquid", "type": "Dana Darurat", "note": ""}, {"desc": "USDT", "amt": 909232.0, "liq": "Semi Liquid", "type": "Reksa Dana", "note": ""}, {"desc": "USDC", "amt": 0, "liq": "Semi Liquid", "type": "Reksa Dana", "note": ""}], "pocket": [{"desc": "ETF", "amt": 400000.0, "platform": "Pluang"}, {"desc": "Altcoin Star", "amt": 400000.0, "platform": "Pluang"}], "stockId": [{"date": "2025-09-04", "ticker": "BBCA", "shares": 100.0, "price": 7975.0, "status": "Holding"}, {"date": "2025-10-02", "ticker": "BMRI", "shares": 100.0, "price": 4390.0, "status": "Holding"}, {"date": "2025-10-02", "ticker": "BBCA", "shares": 100.0, "price": 7550.0, "status": "Holding"}, {"date": "2025-11-05", "ticker": "BMRI", "shares": 100.0, "price": 4690.0, "status": "Holding"}, {"date": "2025-12-23", "ticker": "BUMI", "shares": 100.0, "price": 393.0, "status": "Holding"}, {"date": "2026-01-02", "ticker": "ARCI", "shares": 200.0, "price": 1650.0, "status": "Holding"}, {"date": "2026-01-02", "ticker": "BUMI", "shares": 900.0, "price": 394.0, "status": "Holding"}, {"date": "2026-01-05", "ticker": "BUMI", "shares": 700.0, "price": 458.0, "status": "Holding"}, {"date": "2026-03-04", "ticker": "BBCA", "shares": 100.0, "price": 7025.0, "status": "Holding"}, {"date": "2026-03-04", "ticker": "BUMI", "shares": 1000.0, "price": 240.0, "status": "Holding"}, {"date": "2026-03-05", "ticker": "BUMI", "shares": 200.0, "price": 240.0, "status": "Holding"}, {"date": "2026-04-01", "ticker": "BMRI", "shares": 100.0, "price": 4780.0, "status": "Holding"}, {"date": "2026-04-01", "ticker": "BBCA", "shares": 100.0, "price": 6600.0, "status": "Holding"}, {"date": "2026-04-03", "ticker": "WBSA", "shares": 300.0, "price": 168.0, "status": "Take Profit"}, {"date": "2026-04-09", "ticker": "BUMI", "shares": 400.0, "price": 246.0, "status": "Holding"}, {"date": "2026-05-04", "ticker": "BBCA", "shares": 100.0, "price": 5800.0, "status": "Holding"}, {"date": "2026-05-04", "ticker": "BMRI", "shares": 100.0, "price": 4450.0, "status": "Holding"}, {"date": "2026-06-03", "ticker": "BBCA", "shares": 100.0, "price": 5725.0, "status": "Holding"}, {"date": "2026-06-03", "ticker": "BMRI", "shares": 100.0, "price": 4170.0, "status": "Holding"}, {"date": "2026-06-04", "ticker": "BMRI", "shares": 100.0, "price": 3950.0, "status": "Holding"}, {"date": "2026-07-01", "ticker": "BMRI", "shares": 100.0, "price": 3840.0, "status": "Holding"}, {"date": "2026-07-01", "ticker": "BBCA", "shares": 100.0, "price": 5675.0, "status": "Holding"}, {"date": "2026-07-17", "ticker": "ARCI", "shares": 300.0, "price": 1085.0, "status": "Holding"}, {"date": "2026-07-17", "ticker": "BMRI", "shares": 100.0, "price": 4470.0, "status": "Holding"}, {"date": "2026-08-05", "ticker": "ARCI", "shares": 300.0, "price": 1120.0, "status": "Holding"}, {"date": "2026-08-05", "ticker": "BBCA", "shares": 100.0, "price": 5475.0, "status": "Holding"}, {"date": "2026-10-08", "ticker": "BUMI", "shares": 400.0, "price": 177.0, "status": "Holding"}, {"date": "2026-10-20", "ticker": "BBCA", "shares": 100.0, "price": 5025.0, "status": "Holding"}, {"date": "2026-10-20", "ticker": "BMRI", "shares": 100.0, "price": 3660.0, "status": "Holding"}], "exchangeId": "STOCKBIT", "stockUS": {"buys": [{"date": "2025-09-04", "ticker": "SPY", "shares": 0.08, "price": 644.42, "status": "Take Profit"}, {"date": "2025-09-04", "ticker": "QQQ", "shares": 0.06, "price": 570.75, "status": "Take Profit"}, {"date": "2025-09-08", "ticker": "JD", "shares": 1.0, "price": 32.4173, "status": "Take Profit"}, {"date": "2025-10-02", "ticker": "SPY", "shares": 0.02, "price": 667.758, "status": "Take Profit"}, {"date": "2025-10-02", "ticker": "JD", "shares": 0.46, "price": 36.028, "status": "Take Profit"}, {"date": "2026-06-04", "ticker": "USD", "shares": 1.0, "price": 165.52, "status": "Take Profit"}], "sells": [{"date": "2026-06-02", "ticker": "SPY", "shares": 0.1, "price": 759.594}, {"date": "2026-06-02", "ticker": "QQQ", "shares": 0.06, "price": 744.764}, {"date": "2026-06-02", "ticker": "JD", "shares": 1.46, "price": 29.1331}], "dep": [{"date": "2025-09-04", "idr": 2000000, "usd": 121.04}, {"date": "2025-10-02", "idr": 500000, "usd": 29.93}], "wd": [{"date": "2026-06-05", "idr": 2935000, "usd": 163.25}]}, "btc": [{"date": "2025-09-04", "token": 0.00027206, "priceIdr": 1837829890.0, "usdRate": 16452.0, "exchange": "Pintu"}, {"date": "2025-09-08", "token": 0.00013637, "priceIdr": 1833247781.0, "usdRate": 16446.0, "exchange": "Pintu"}, {"date": "2025-09-09", "token": 0.00013537, "priceIdr": 1846790278.0, "usdRate": 16449.0, "exchange": "Pintu"}, {"date": "2025-10-01", "token": 0.00051387, "priceIdr": 1946017475.0, "usdRate": 16613.0, "exchange": "Pintu"}, {"date": "2025-11-02", "token": 0.00054058, "priceIdr": 1849864959.0, "usdRate": 16680.0, "exchange": "Pintu"}, {"date": "2025-11-05", "token": 0.00029333, "priceIdr": 1704564824.0, "usdRate": 16680.0, "exchange": "Pintu"}, {"date": "2025-11-27", "token": 0.00065604, "priceIdr": 1524297298.0, "usdRate": 16680.0, "exchange": "Pintu"}, {"date": "2025-12-26", "token": 0.00033418, "priceIdr": 1496199652.0, "usdRate": 16746.0, "exchange": "Pintu"}, {"date": "2026-01-01", "token": 0.00033821, "priceIdr": 1478371426.0, "usdRate": 16744.0, "exchange": "Pintu"}, {"date": "2026-01-02", "token": 0.00033381, "priceIdr": 1497858062.0, "usdRate": 16704.0, "exchange": "Pintu"}, {"date": "2026-02-02", "token": 0.00038085, "priceIdr": 1312852829.0, "usdRate": 16845.0, "exchange": "Pintu"}, {"date": "2026-02-04", "token": 0.00040079, "priceIdr": 1247514350.0, "usdRate": 16820.0, "exchange": "Pintu"}, {"date": "2026-02-24", "token": 0.00046565, "priceIdr": 1073767851.0, "usdRate": 16847.0, "exchange": "Pintu"}, {"date": "2026-03-06", "token": 0.00020689, "priceIdr": 1208343714.0, "usdRate": 16940.0, "exchange": "Pintu"}, {"date": "2026-03-07", "token": 0.00021682, "priceIdr": 1152982211.0, "usdRate": 16938.0, "exchange": "Pintu"}, {"date": "2026-03-13", "token": 0.00020112, "priceIdr": 1243038981.0, "usdRate": 16911.0, "exchange": "Pintu"}, {"date": "2026-04-01", "token": 0.00042585, "priceIdr": 1174122343.0, "usdRate": 17057.0, "exchange": "Pintu"}, {"date": "2026-04-07", "token": 0.00042762, "priceIdr": 1169251438.0, "usdRate": 17057.0, "exchange": "Pintu"}, {"date": "2026-05-01", "token": 0.00037531, "priceIdr": 1332232021.0, "usdRate": 17304.0, "exchange": "Pintu"}, {"date": "2026-05-01", "token": 0.00036853, "priceIdr": 1356741649.0, "usdRate": 17304.0, "exchange": "Pintu"}, {"date": "2026-06-02", "token": 0.00039512, "priceIdr": 1265438347.0, "usdRate": 17822.0, "exchange": "Pintu"}, {"date": "2026-06-02", "token": 0.00039892, "priceIdr": 1253384137.0, "usdRate": 17822.0, "exchange": "Pintu"}, {"date": "2026-06-04", "token": 0.0003014, "priceIdr": 1161247511.0, "usdRate": 18040.0, "exchange": "Pintu"}, {"date": "2026-06-05", "token": 0.00045548, "priceIdr": 1097743040.0, "usdRate": 18086.0, "exchange": "Pintu"}, {"date": "2026-06-30", "token": 0.00046638, "priceIdr": 1072087139.0, "usdRate": 17962.0, "exchange": "Pintu"}, {"date": "2026-07-01", "token": 0.00093761, "priceIdr": 1066541525.0, "usdRate": 17935.0, "exchange": "Pintu"}, {"date": "2026-08-01", "token": 0.000881, "priceIdr": 1132465500, "usdRate": 17950.0, "exchange": "Bybit"}, {"date": "2026-09-01", "token": 0.00073355, "priceIdr": 1378588550, "usdRate": 17650.0, "exchange": "Bybit"}, {"date": "2026-10-02", "token": 0.000656, "priceIdr": 1522402212, "usdRate": 17922.0, "exchange": "Bybit"}, {"date": "2026-11-01", "token": 0.000709, "priceIdr": 1401745464, "usdRate": 18021.0, "exchange": "Bybit"}], "altPintu": [{"date": "2025-09-09", "name": "POND", "shares": 3548.35, "price": 140.9, "status": "Holding"}, {"date": "2025-09-24", "name": "ENA", "shares": 45.59246207, "price": 10211.0, "status": "Holding"}, {"date": "2025-10-01", "name": "ENA", "shares": 50.48057259, "price": 9904.0, "status": "Holding"}, {"date": "2025-10-01", "name": "POND", "shares": 3734.14, "price": 133.8, "status": "Holding"}, {"date": "2025-10-06", "name": "ENA", "shares": 50.79313489, "price": 9843.0, "status": "Holding"}, {"date": "2025-10-08", "name": "ENA", "shares": 55.1866173, "price": 9060.0, "status": "Holding"}, {"date": "2025-12-01", "name": "ENA", "shares": 124.31626056, "price": 4022.0, "status": "Holding"}, {"date": "2025-12-07", "name": "POND", "shares": 6436.63, "price": 77.68, "status": "Holding"}, {"date": "2026-06-01", "name": "ASTER", "shares": 40.67432023, "price": 12292.0, "status": "Holding"}, {"date": "2026-06-01", "name": "ENA", "shares": 326.4363517, "price": 1531.0, "status": "Holding"}, {"date": "2026-06-03", "name": "ASTER", "shares": 40.48043485, "price": 12351.0, "status": "Holding"}, {"date": "2026-06-03", "name": "ENA", "shares": 247.395426, "price": 2021.0, "status": "Holding"}, {"date": "2026-06-05", "name": "ASTER", "shares": 41.77501067, "price": 11968.0, "status": "Holding"}, {"date": "2026-06-05", "name": "ENA", "shares": 323.1232467, "price": 1547.0, "status": "Holding"}, {"date": "2026-06-06", "name": "POND", "shares": 11123.39400922, "price": 40.18, "status": "Holding"}, {"date": "2026-06-10", "name": "ENA", "shares": 344.4286703, "price": 1451.0, "status": "Holding"}, {"date": "2026-06-10", "name": "ONDO", "shares": 78.84324471, "price": 6339.0, "status": "Take Profit"}, {"date": "2026-06-29", "name": "ENA", "shares": 351.61744022, "price": 1422.0, "status": "Holding"}, {"date": "2026-06-30", "name": "ENA", "shares": 384.9114, "price": 1295.0, "status": "Holding"}, {"date": "2026-07-01", "name": "ASTER", "shares": 43.86155079, "price": 11399.0, "status": "Holding"}, {"date": "2026-07-04", "name": "FET", "shares": 234.836318, "price": 3418.0, "status": "Holding"}, {"date": "2026-07-10", "name": "ENA", "shares": 346.0799873, "price": 1444.0, "status": "Holding"}, {"date": "2026-07-10", "name": "FET", "shares": 58.73654725, "price": 2945.0, "status": "Holding"}, {"date": "2026-07-10", "name": "ONDO", "shares": 38.43257793, "price": 5836.0, "status": "Take Profit"}, {"date": "2026-07-29", "name": "ENA", "shares": 234.3409, "price": 1505.0, "status": "Holding"}, {"date": "2026-08-05", "name": "ENA", "shares": 149.8485, "price": 1649.0, "status": "Holding"}, {"date": "2026-08-05", "name": "FET", "shares": 96.21464556, "price": 2627.0, "status": "Holding"}, {"date": "2026-08-31", "name": "ASTER", "shares": 137.90317647, "price": 12450.0, "status": "Holding"}, {"date": "2026-09-09", "name": "ASTER", "shares": 53.54193883, "price": 13372.0, "status": "Holding"}, {"date": "2026-09-10", "name": "ASTER", "shares": 39.21137574, "price": 12764.0, "status": "Holding"}, {"date": "2026-09-10", "name": "ENA", "shares": 190.085074, "price": 2633.0, "status": "Holding"}], "altSell": [{"date": "2026-06-02", "name": "ONDO", "shares": 117.28, "price": 7300.0}, {"date": "2026-08-21", "name": "ENA", "shares": 758.2885, "price": 2225.0}, {"date": "2026-08-21", "name": "ENA", "shares": 758.0, "price": 2314.0}], "bybit": [{"name": "XPL", "shares": 1117.5567033, "avg": 0.08996, "live": 0.0479}, {"name": "ENA", "shares": 398.5409186, "avg": 0.21783, "live": 0.134}, {"name": "ASTER", "shares": 87.54311, "avg": 0.6881, "live": 0.6555}, {"name": "HOLO", "shares": 754.8037077, "avg": 0.06966, "live": 0.05622}], "prices": {"id": {"BBCA": 5575, "BMRI": 3940, "BUMI": 130, "ARCI": 940}, "us": {}, "btcUsd": 69337.02, "btcIdr": 1261537050, "pintu": {"POND": 18, "ENA": 2473, "ASTER": 12607, "FET": 2592}}, "inflow": [{"day": 19.0, "month": "Januari 2026", "recap": 25111942.20349323, "inv": 25456877.748876587, "mv": 11798066}, {"day": 20.0, "month": "Februari 2026", "recap": 26134159.512467094, "inv": 28532228.112933643, "mv": 10690283.512467094}, {"day": 16.0, "month": "Maret 2026", "recap": 29631462.145321034, "inv": 32033853.970782056, "mv": 12987586.145321034}, {"day": 20.0, "month": "April 2026", "recap": 35058709.613477476, "inv": 36841855.657744534, "mv": 16014833.613477476}, {"day": 17.0, "month": "Mei 2026", "recap": 40463603.496711805, "inv": 41995209.77806937, "mv": 18629727.49671181}, {"day": 15.0, "month": "Juni 2026", "recap": 40253602.23872815, "inv": 47628107.01163444, "mv": 21826076.744480737}, {"day": 21.0, "month": "Juli 2026", "recap": 44459333.88190887, "inv": 51221736.7210439, "mv": 27230833.88190887}, {"day": 20.0, "month": "Agustus 2026", "recap": 53653628.23657801, "inv": 58670770.71015392, "mv": 32599475.55053222}, {"day": 16.0, "month": "September 2026", "recap": 61418034.35846548, "inv": 63730477.765732735, "mv": 36224219.13025724}, {"day": 16.0, "month": "Oktober 2026", "recap": 71164999.1094032, "inv": 70764688.57668409, "mv": 45362499.10940319}, {"day": 4.0, "month": "November 2026", "recap": 66553392.13641758, "inv": 68639805.21886289, "mv": 45303325.97836388}], "outflow": [{"item": "HP Samsung Galaxy S22 Ultra", "amt": 6450000, "src": "BSI"}], "jurnal": [{"date": "2026-06-03", "text": "Membeli ASTER dan ENA dengan asumsi narasi Defi akan naik mengikuti apa yang sudah terjadi pada hyperliquid", "pros": "Pembelian ASTER cukup oke karena belum ada kenaikan signifikan dari pembelian sebelumnya", "cons": "Terburu-buru beli ENA ketika sedang naik naiknya, tercatat gain today up to 30%", "note": "masing-masing 500 rb dengan total keduanya 1 juta"}, {"date": "2026-06-03", "text": "Disverifikasi Asset dengan membeli Saham BMRI dan BBCA", "pros": "Harga sudah berada di harga terendahnya selama 5 tahun terakhir", "cons": "Bisa beli di harga bawah lagi jika tidak terburu-buru, mengingat ketika melakukan pembelian di jam pagi saat IHSG baru buka", "note": "masing-masing 500 rb dengan total keduanya 1 juta"}, {"date": "2026-06-03", "text": "Nabung rutin RDPU", "pros": "Sebagai dana darurat yang tetap menghasilkan return meskipun sedikit", "cons": "Return yang sanga sedikit", "note": "1 Juta pada RDPU Tabungan dan 200 rb Campuran Dana Pensiun"}], "hc": {"kons": {"age": 25, "ret": 56, "monthly": 10000000, "bonus": 20000000, "growth": 0}, "opt": {"age": 25, "ret": 56, "monthly": 10000000, "bonus": 20000000, "growth": 2}, "port": {"cash": 25000000, "crypto": 36000000, "stock": 8000000}}};
+const TABS=[['dashboard','Dashboard'],['saham-id','Saham IDX'],['saham-us','Saham US'],['crypto','Crypto'],['cash','Cash & Dana'],['inflow','Inflow'],['pengeluaran','Pengeluaran'],['jurnal','Jurnal'],['human-capital','Human Capital'],['data','Data']];
+const LS_KEY='assets-tracker-v1';
+let S=null, dirty=false, tab='dashboard', charts=[], dbRef=null, saveTimer=null;
+
+const clone=o=>JSON.parse(JSON.stringify(o));
+const e=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
+const fN=(n,d=0)=>(isFinite(n)?n:0).toLocaleString('id-ID',{maximumFractionDigits:d});
+const IDR=n=>(n<0?'-':'')+'Rp'+fN(Math.abs(n));
+const USD=n=>(n<0?'-':'')+'$'+fN(Math.abs(n),2);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pctv=(v,b)=>b?((v-b)/b):null;
+function chip(p){ if(p==null||!isFinite(p)) return '<span class="chip flat">–</span>';
+  const c=p>0.00005?'pos':p<-0.00005?'neg':'flat', a=c==='pos'?'▲ ':c==='neg'?'▼ ':'→ ';
+  return `<span class="chip ${c}">${a}${fN(p*100,2)}%</span>`;}
+const plTxt=(pl,fmt=IDR)=>`<span class="${pl>0?'pos':pl<0?'neg':'flat'}">${fmt(pl)}</span>`;
+
+/* ---------- input helpers ---------- */
+const inp=(p,v,t='text')=>t==='num'?`<input type="number" step="any" data-p="${p}" data-t="num" value="${e(v)}">`:
+  `<input type="${t}" data-p="${p}" data-t="text" value="${e(v)}">`;
+const sel=(p,v,opts)=>`<select data-p="${p}" data-t="text">${opts.map(o=>`<option${o===v?' selected':''}>${e(o)}</option>`).join('')}</select>`;
+const del=(arr,i)=>`<button class="x" data-del="${arr}.${i}" aria-label="Hapus baris" title="Hapus baris">✕</button>`;
+const add=(k,label)=>`<div class="row-actions"><button class="btn" data-add="${k}">+ ${label}</button></div>`;
+function table(heads,rows,foot){
+  return `<div class="tw"><table class="tbl"><thead><tr>${heads.map(h=>{h=Array.isArray(h)?h:[h,''];return `<th class="${h[1]}">${h[0]}</th>`}).join('')}</tr></thead><tbody>${rows||''}</tbody>${foot?`<tfoot>${foot}</tfoot>`:''}</table></div>`;}
+const card=(l,v,s)=>`<div class="card"><div class="label">${l}</div><div class="mid">${v}</div>${s?`<div class="sub">${s}</div>`:''}</div>`;
+
+const NEW={
+  stockId:()=>({date:today(),ticker:'',shares:0,price:0,status:'Holding'}),
+  'stockUS.buys':()=>({date:today(),ticker:'',shares:0,price:0,status:'Holding'}),
+  'stockUS.sells':()=>({date:today(),ticker:'',shares:0,price:0}),
+  'stockUS.dep':()=>({date:today(),idr:0,usd:0}),
+  'stockUS.wd':()=>({date:today(),idr:0,usd:0}),
+  btc:()=>({date:today(),token:0,priceIdr:0,usdRate:S.usdidr,exchange:'Pintu'}),
+  altPintu:()=>({date:today(),name:'',shares:0,price:0,status:'Holding'}),
+  altSell:()=>({date:today(),name:'',shares:0,price:0}),
+  bybit:()=>({name:'',shares:0,avg:0,live:0}),
+  cash:()=>({desc:'',amt:0,liq:'Semi Liquid',type:'Dana Darurat',note:''}),
+  pocket:()=>({desc:'',amt:0,platform:''}),
+  inflow:()=>{const m=calc();const d=new Date();const bln=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][d.getMonth()];
+    return {day:d.getDate(),month:bln+' '+d.getFullYear(),recap:Math.round(m.totVal),inv:Math.round(m.totInv),mv:Math.round(m.totVal-m.cashAll)}},
+  outflow:()=>({item:'',amt:0,src:''}),
+  jurnal:()=>({date:today(),text:'',pros:'',cons:'',note:''})
+};
+const getArr=(path)=>path.split('.').reduce((o,k)=>o[k],S);
+
+/* ---------- calculations ---------- */
+function holdStock(tx,prices,sells){
+  const names=[...new Set(tx.filter(t=>t.status==='Holding'&&t.ticker).map(t=>t.ticker))];
+  const rows=names.map(n=>{const b=tx.filter(t=>t.ticker===n);
+    const inv=sum(b,t=>t.shares*t.price); let sh=sum(b,t=>t.shares);
+    if(sells) sh-=sum(sells.filter(s=>s.ticker===n),s=>s.shares);
+    const price=+prices[n]||0; return {n,inv,sh,avg:sh?inv/sh:0,price,val:price*sh};});
+  return {rows,inv:sum(rows,x=>x.inv),val:sum(rows,x=>x.val)};}
+function holdPintu(){
+  const names=[...new Set(S.altPintu.filter(t=>t.status==='Holding'&&t.name).map(t=>t.name))];
+  const rows=names.map(n=>{const b=S.altPintu.filter(t=>t.name===n), s=S.altSell.filter(t=>t.name===n);
+    const inv=sum(b,t=>t.shares*t.price)-sum(s,t=>t.shares*t.price), sh=sum(b,t=>t.shares)-sum(s,t=>t.shares);
+    const price=+S.prices.pintu[n]||0; return {n,inv,sh,avg:sh?inv/sh:0,price,val:price*sh};});
+  return {rows,inv:sum(rows,x=>x.inv),val:sum(rows,x=>x.val)};}
+function calc(){
+  const r=+S.usdidr||1, M={r};
+  M.cashTotal=sum(S.cash,x=>x.amt); M.pocketTotal=sum(S.pocket,x=>x.amt); M.cashAll=M.cashTotal+M.pocketTotal;
+  M.liq={}; ['Very Liquid','Semi Liquid','Non Liquid'].forEach(l=>M.liq[l]=sum(S.cash.filter(x=>x.liq===l),x=>x.amt));
+  M.idx=holdStock(S.stockId,S.prices.id);
+  M.us=holdStock(S.stockUS.buys,S.prices.us,S.stockUS.sells);
+  M.btcTok=sum(S.btc,x=>x.token); M.btcInvIdr=sum(S.btc,x=>x.token*x.priceIdr); M.btcInvUsd=sum(S.btc,x=>x.usdRate?x.token*x.priceIdr/x.usdRate:0);
+  M.btcValUsd=M.btcTok*S.prices.btcUsd;
+  M.pintu=holdPintu();
+  M.byInv=sum(S.bybit,x=>x.shares*x.avg); M.byVal=sum(S.bybit,x=>x.shares*x.live);
+  const ccy=k=>S.cash.filter(x=>x.type===k);
+  M.cls=[
+    {k:'Dana Darurat',inv:sum(ccy('Dana Darurat'),x=>x.amt)},
+    {k:'Emas',inv:sum(ccy('Emas'),x=>x.amt)},
+    {k:'Reksa Dana',inv:sum(ccy('Reksa Dana'),x=>x.amt)+M.pocketTotal},
+    {k:'Saham IDX',inv:M.idx.inv,val:M.idx.val},
+    {k:'Saham US',inv:M.us.inv*r,val:M.us.val*r},
+    {k:'Bitcoin',inv:M.btcInvUsd*r,val:M.btcValUsd*r},
+    {k:'Altcoin',inv:M.pintu.inv+M.byInv*r,val:M.pintu.val+M.byVal*r}];
+  M.cls.forEach(c=>{if(c.val==null)c.val=c.inv; c.pl=c.val-c.inv});
+  M.totInv=sum(M.cls,c=>c.inv); M.totVal=sum(M.cls,c=>c.val);
+  M.plat=[['STOCKBIT',M.idx.val],['GOTRADE',M.us.val*r],['PINTU',M.btcValUsd*r+M.pintu.val],['BYBIT',M.byVal*r],['Bank & Dana',M.cashAll]];
+  return M;}
+
+/* ---------- views ---------- */
+function vDashboard(){
+  const M=calc(), pl=M.totVal-M.totInv, prog=S.target?M.totVal/S.target:0;
+  const classRows=M.cls.map((c,i)=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c${i+1});margin-right:8px"></span>${c.k}</td><td class="n">${IDR(c.inv)}</td><td class="n">${IDR(c.val)}</td><td class="n">${plTxt(c.pl)}</td><td class="n">${chip(pctv(c.val,c.inv))}</td><td class="n">${fN(M.totVal?c.val/M.totVal*100:0,1)}%</td></tr>`).join('');
+  const liqMax=Math.max(...Object.values(M.liq),1);
+  const leg=M.cls.filter(c=>c.val>0).map(c=>{const i=M.cls.indexOf(c);return `<div><i style="background:var(--c${i+1})"></i><span>${c.k}</span><span class="v">${IDR(c.val)}</span><span class="p">${fN(c.val/M.totVal*100,1)}%</span></div>`}).join('');
+  return `
+  <div class="grid g21">
+    <section class="card">
+      <div class="label">Nilai aset saat ini</div>
+      <div class="big">${IDR(M.totVal)}</div>
+      <div class="sub">Setara ${USD(M.totVal/M.r)} pada kurs Rp${fN(M.r)}</div>
+      <div class="bar" role="progressbar" aria-valuenow="${(prog*100).toFixed(1)}" aria-valuemin="0" aria-valuemax="100"><div style="width:${Math.min(100,Math.max(0,prog*100))}%"></div></div>
+      <div class="prog"><span>${fN(prog*100,2)}% dari target</span><span>Target ${IDR(S.target)}</span></div>
+    </section>
+    <section class="grid g2" style="align-content:start">
+      ${card('Investasi',IDR(M.totInv))}
+      ${card('Profit / Loss',plTxt(pl)+' '+chip(pctv(M.totVal,M.totInv)))}
+      <div class="card field"><label class="label" for="in-target">Target aset (Rp)</label><input class="f" id="in-target" type="number" step="any" data-p="target" data-t="num" value="${e(S.target)}"></div>
+      <div class="card field"><label class="label" for="in-kurs">Kurs USD/IDR</label><input class="f" id="in-kurs" type="number" step="any" data-p="usdidr" data-t="num" value="${e(S.usdidr)}"></div>
+    </section>
+  </div>
+  <div class="grid g2">
+    <section class="card"><h2>Alokasi aset</h2>
+      <div class="grid" style="grid-template-columns:minmax(0,150px) minmax(0,1fr);align-items:center;gap:16px">
+        <div class="chartbox" style="height:150px"><canvas id="ch-alloc" aria-label="Diagram alokasi aset"></canvas></div>
+        <div class="legend">${leg}</div></div></section>
+    <section class="card"><h2>Nilai per platform</h2><div class="chartbox" style="height:200px"><canvas id="ch-plat" aria-label="Nilai per platform"></canvas></div></section>
+  </div>
+  <section><div class="sec"><h2>Ringkasan per kelas aset</h2><div class="field" style="min-width:170px"><label class="label" for="in-pd">Harga per tanggal</label><input class="f" id="in-pd" type="date" data-p="priceDate" data-t="text" value="${e(S.priceDate)}"></div></div><br>
+    ${table(['Kelas aset',['Investasi','n'],['Nilai sekarang','n'],['Profit / Loss','n'],['%','n'],['Porsi','n']],classRows,`<tr><td>Total</td><td class="n">${IDR(M.totInv)}</td><td class="n">${IDR(M.totVal)}</td><td class="n">${plTxt(pl)}</td><td class="n">${chip(pctv(M.totVal,M.totInv))}</td><td class="n">100%</td></tr>`)}
+  </section>
+  <div class="grid g2">
+    <section class="card"><h2>Likuiditas dana (Cash)</h2><div class="liq">
+      ${Object.entries(M.liq).map(([k,v])=>`<div class="l"><span>${k}</span><div class="b"><div style="width:${v/liqMax*100}%"></div></div><span style="font-variant-numeric:tabular-nums">${IDR(v)}</span></div>`).join('')}
+    </div></section>
+    <section class="card"><h2>Saham IDX</h2>${M.idx.rows.length?table(['Emiten',['Investasi','n'],['Nilai','n'],['%','n']],M.idx.rows.map(x=>`<tr><td>${e(x.n)}</td><td class="n">${IDR(x.inv)}</td><td class="n">${IDR(x.val)}</td><td class="n">${chip(pctv(x.val,x.inv))}</td></tr>`).join('')):'<div class="empty">Belum ada posisi.</div>'}</section>
+  </div>`;}
+
+function holdTable(h,priceBase,cur,decimals){
+  if(!h.rows.length) return '<div class="card empty">Belum ada posisi terbuka.</div>';
+  const f=cur==='usd'?USD:IDR;
+  return table(['Emiten',['Investasi','n'],['Jumlah','n'],['Rata-rata beli','n'],['Harga terakhir','n'],['Nilai sekarang','n'],['Profit / Loss','n']],
+   h.rows.map(x=>`<tr><td><b>${e(x.n)}</b></td><td class="n">${f(x.inv)}</td><td class="n">${fN(x.sh,6)}</td><td class="n">${fN(x.avg,decimals)}</td><td>${inp(priceBase+'.'+x.n,x.price,'num')}</td><td class="n">${f(x.val)}</td><td class="n">${chip(pctv(x.val,x.inv))}</td></tr>`).join(''),
+   `<tr><td>Total</td><td class="n">${f(h.inv)}</td><td></td><td></td><td></td><td class="n">${f(h.val)}</td><td class="n">${chip(pctv(h.val,h.inv))}</td></tr>`);}
+
+function vIdx(){
+  const M=calc(), h=M.idx;
+  const rows=S.stockId.map((t,i)=>`<tr><td>${inp(`stockId.${i}.date`,t.date,'date')}</td><td>${inp(`stockId.${i}.ticker`,t.ticker)}</td><td>${inp(`stockId.${i}.shares`,t.shares,'num')}</td><td>${inp(`stockId.${i}.price`,t.price,'num')}</td><td class="n">${IDR(t.shares*t.price)}</td><td>${sel(`stockId.${i}.status`,t.status,['Holding','Take Profit'])}</td><td>${del('stockId',i)}</td></tr>`).join('');
+  return `<div class="grid g3">${card('Investasi',IDR(h.inv),'Hanya posisi berstatus Holding')}${card('Nilai sekarang',IDR(h.val))}${card('Profit / Loss',plTxt(h.val-h.inv)+' '+chip(pctv(h.val,h.inv)))}</div>
+  <section><div class="sec"><h2>Posisi saat ini</h2></div><br>${holdTable(h,'prices.id','idr',0)}</section>
+  <section><div class="sec"><h2>Riwayat pembelian (${e(S.exchangeId)})</h2></div><br>
+   ${table(['Tanggal','Emiten',['Shares','n'],['Harga beli','n'],['Jumlah beli','n'],'Status',''],rows,`<tr><td>Total</td><td></td><td class="n">${fN(sum(S.stockId,t=>t.shares))}</td><td></td><td class="n">${IDR(sum(S.stockId,t=>t.shares*t.price))}</td><td></td><td></td></tr>`)}
+   ${add('stockId','Tambah pembelian')}</section>`;}
+
+function vUS(){
+  const M=calc(), h=M.us, U=S.stockUS;
+  const buys=U.buys.map((t,i)=>`<tr><td>${inp(`stockUS.buys.${i}.date`,t.date,'date')}</td><td>${inp(`stockUS.buys.${i}.ticker`,t.ticker)}</td><td>${inp(`stockUS.buys.${i}.shares`,t.shares,'num')}</td><td>${inp(`stockUS.buys.${i}.price`,t.price,'num')}</td><td class="n">${USD(t.shares*t.price)}</td><td>${sel(`stockUS.buys.${i}.status`,t.status,['Holding','Take Profit'])}</td><td>${del('stockUS.buys',i)}</td></tr>`).join('');
+  const sells=U.sells.map((t,i)=>{const w=t.shares*t.price, inv=sum(U.buys.filter(b=>b.ticker===t.ticker),b=>b.shares*b.price);
+    return `<tr><td>${inp(`stockUS.sells.${i}.date`,t.date,'date')}</td><td>${inp(`stockUS.sells.${i}.ticker`,t.ticker)}</td><td>${inp(`stockUS.sells.${i}.shares`,t.shares,'num')}</td><td>${inp(`stockUS.sells.${i}.price`,t.price,'num')}</td><td class="n">${USD(w)}</td><td class="n">${USD(inv)}</td><td class="n">${plTxt(w-inv,USD)} ${chip(pctv(w,inv))}</td><td>${del('stockUS.sells',i)}</td></tr>`}).join('');
+  const dr=(k,label)=>U[k].map((t,i)=>`<tr><td>${inp(`stockUS.${k}.${i}.date`,t.date,'date')}</td><td>${inp(`stockUS.${k}.${i}.idr`,t.idr,'num')}</td><td>${inp(`stockUS.${k}.${i}.usd`,t.usd,'num')}</td><td>${del('stockUS.'+k,i)}</td></tr>`).join('');
+  const dep=sum(U.dep,x=>x.idr), wd=sum(U.wd,x=>x.idr);
+  return `<div class="grid g3">${card('Investasi (USD)',USD(h.inv))}${card('Nilai sekarang (USD)',USD(h.val),'Setara '+IDR(h.val*M.r))}${card('Hasil bersih deposit vs withdraw',plTxt(wd-dep),'Withdraw dikurangi total deposit (Rp)')}</div>
+  <section><div class="sec"><h2>Posisi terbuka</h2></div><br>${holdTable(h,'prices.us','usd',2)}</section>
+  <section><div class="sec"><h2>Pembelian (${'GOTRADE'})</h2></div><br>${table(['Tanggal','Emiten',['Shares','n'],['Harga beli','n'],['Total (USD)','n'],'Status',''],buys)}${add('stockUS.buys','Tambah pembelian')}</section>
+  <section><div class="sec"><h2>Penjualan</h2></div><br>${table(['Tanggal','Emiten',['Shares','n'],['Harga jual','n'],['Withdraw','n'],['Investasi','n'],['Profit / Loss','n'],''],sells)}${add('stockUS.sells','Tambah penjualan')}</section>
+  <div class="grid g2">
+   <section><div class="sec"><h2>Deposit</h2></div><br>${table(['Tanggal',['Rupiah','n'],['USD','n'],''],dr('dep'),`<tr><td>Total</td><td class="n">${IDR(dep)}</td><td class="n">${USD(sum(U.dep,x=>x.usd))}</td><td></td></tr>`)}${add('stockUS.dep','Tambah deposit')}</section>
+   <section><div class="sec"><h2>Withdraw</h2></div><br>${table(['Tanggal',['Rupiah','n'],['USD','n'],''],dr('wd'),`<tr><td>Total</td><td class="n">${IDR(wd)}</td><td class="n">${USD(sum(U.wd,x=>x.usd))}</td><td></td></tr>`)}${add('stockUS.wd','Tambah withdraw')}</section>
+  </div>`;}
+
+function vCrypto(){
+  const M=calc(), P=S.prices, r=M.r;
+  const btcRows=S.btc.map((t,i)=>{const tot=t.token*t.priceIdr, pu=t.usdRate?t.priceIdr/t.usdRate:0, vs=pu?(P.btcUsd-pu)/pu:null;
+    return `<tr><td>${inp(`btc.${i}.date`,t.date,'date')}</td><td>${inp(`btc.${i}.token`,t.token,'num')}</td><td>${inp(`btc.${i}.priceIdr`,t.priceIdr,'num')}</td><td>${inp(`btc.${i}.usdRate`,t.usdRate,'num')}</td><td>${sel(`btc.${i}.exchange`,t.exchange,['Pintu','Bybit'])}</td><td class="n">${IDR(tot)}</td><td class="n">${USD(pu)}</td><td class="n">${USD(pu?tot/t.usdRate:0)}</td><td class="n">${chip(vs)}</td><td>${del('btc',i)}</td></tr>`}).join('');
+  const avgIdr=M.btcTok?M.btcInvIdr/M.btcTok:0, avgUsd=M.btcTok?M.btcInvUsd/M.btcTok:0;
+  const aRows=S.altPintu.map((t,i)=>`<tr><td>${inp(`altPintu.${i}.date`,t.date,'date')}</td><td>${inp(`altPintu.${i}.name`,t.name)}</td><td>${inp(`altPintu.${i}.shares`,t.shares,'num')}</td><td>${inp(`altPintu.${i}.price`,t.price,'num')}</td><td class="n">${IDR(t.shares*t.price)}</td><td>${sel(`altPintu.${i}.status`,t.status,['Holding','Take Profit'])}</td><td>${del('altPintu',i)}</td></tr>`).join('');
+  const sRows=S.altSell.map((t,i)=>{const w=t.shares*t.price, inv=sum(S.altPintu.filter(b=>b.name===t.name),b=>b.shares*b.price);
+    return `<tr><td>${inp(`altSell.${i}.date`,t.date,'date')}</td><td>${inp(`altSell.${i}.name`,t.name)}</td><td>${inp(`altSell.${i}.shares`,t.shares,'num')}</td><td>${inp(`altSell.${i}.price`,t.price,'num')}</td><td class="n">${IDR(w)}</td><td class="n">${IDR(inv)}</td><td class="n">${plTxt(w-inv)} ${chip(pctv(w,inv))}</td><td>${del('altSell',i)}</td></tr>`}).join('');
+  const bRows=S.bybit.map((t,i)=>{const inv=t.shares*t.avg,val=t.shares*t.live;
+    return `<tr><td>${inp(`bybit.${i}.name`,t.name)}</td><td>${inp(`bybit.${i}.shares`,t.shares,'num')}</td><td>${inp(`bybit.${i}.avg`,t.avg,'num')}</td><td>${inp(`bybit.${i}.live`,t.live,'num')}</td><td class="n">${USD(inv)}</td><td class="n">${USD(val)}</td><td class="n">${chip(pctv(val,inv))}</td><td>${del('bybit',i)}</td></tr>`}).join('');
+  return `<div class="sec"><h2>Bitcoin</h2></div>
+  <div class="grid g4">${card('Total BTC',fN(M.btcTok,8))}${card('Rata-rata beli',IDR(avgIdr),USD(avgUsd)+' per BTC')}
+   <div class="card field"><label class="label" for="p-btcusd">Harga BTC (USD)</label><input class="f" id="p-btcusd" type="number" step="any" data-p="prices.btcUsd" data-t="num" value="${e(P.btcUsd)}"><div class="sub">Dalam rupiah:</div><input class="f" aria-label="Harga BTC (IDR)" type="number" step="any" data-p="prices.btcIdr" data-t="num" value="${e(P.btcIdr)}"></div>
+   ${card('Investasi → Nilai',IDR(M.btcInvIdr)+'<div class="sub">'+USD(M.btcInvUsd)+' → '+USD(M.btcValUsd)+'</div>',plTxt(M.btcValUsd*r-M.btcInvUsd*r)+' '+chip(pctv(M.btcValUsd,M.btcInvUsd)))}</div>
+  ${table(['Tanggal',['Beli (BTC)','n'],['Harga final Rp / BTC','n'],['Kurs USD','n'],'Exchange',['Total Rp','n'],['Harga USD / BTC','n'],['Total USD','n'],['vs harga kini','n'],''],btcRows,`<tr><td>Total</td><td class="n">${fN(M.btcTok,8)}</td><td></td><td></td><td></td><td class="n">${IDR(M.btcInvIdr)}</td><td></td><td class="n">${USD(M.btcInvUsd)}</td><td></td><td></td></tr>`)}${add('btc','Tambah pembelian BTC')}
+  <div class="sec"><h2>Altcoin Pintu</h2></div>
+  <div class="grid g3">${card('Investasi',IDR(M.pintu.inv),'Pembelian dikurangi hasil penjualan token yang sama')}${card('Nilai sekarang',IDR(M.pintu.val),USD(M.pintu.val/r))}${card('Profit / Loss',plTxt(M.pintu.val-M.pintu.inv)+' '+chip(pctv(M.pintu.val,M.pintu.inv)))}</div>
+  ${holdTable(M.pintu,'prices.pintu','idr',2)}
+  <section><div class="sec"><h2>Pembelian altcoin</h2></div><br>${table(['Tanggal','Token',['Jumlah','n'],['Harga (Rp)','n'],['Total','n'],'Status',''],aRows)}${add('altPintu','Tambah pembelian')}</section>
+  <section><div class="sec"><h2>Penjualan altcoin</h2></div><br>${table(['Tanggal','Token',['Jumlah','n'],['Harga jual','n'],['Withdraw','n'],['Investasi','n'],['Profit / Loss','n'],''],sRows)}${add('altSell','Tambah penjualan')}</section>
+  <div class="sec"><h2>Altcoin Bybit (USD)</h2></div>
+  <div class="grid g3">${card('Investasi',USD(M.byInv),IDR(M.byInv*r))}${card('Nilai sekarang',USD(M.byVal),IDR(M.byVal*r))}${card('Profit / Loss',plTxt(M.byVal-M.byInv,USD)+' '+chip(pctv(M.byVal,M.byInv)))}</div>
+  ${table(['Token',['Jumlah','n'],['Harga beli rata-rata','n'],['Harga terakhir','n'],['Investasi','n'],['Nilai','n'],['%','n'],''],bRows)}${add('bybit','Tambah token')}`;}
+
+function vCash(){
+  const M=calc(), L=['Very Liquid','Semi Liquid','Non Liquid'];
+  const rows=S.cash.map((t,i)=>`<tr><td>${inp(`cash.${i}.desc`,t.desc)}</td><td>${inp(`cash.${i}.amt`,t.amt,'num')}</td><td>${sel(`cash.${i}.liq`,t.liq,L)}</td><td>${sel(`cash.${i}.type`,t.type,['Dana Darurat','Emas','Reksa Dana'])}</td><td>${inp(`cash.${i}.note`,t.note)}</td><td>${del('cash',i)}</td></tr>`).join('');
+  const prow=S.pocket.map((t,i)=>`<tr><td>${inp(`pocket.${i}.desc`,t.desc)}</td><td>${inp(`pocket.${i}.amt`,t.amt,'num')}</td><td>${inp(`pocket.${i}.platform`,t.platform)}</td><td>${del('pocket',i)}</td></tr>`).join('');
+  return `<div class="grid g4">${card('Total cash',IDR(M.cashTotal))}${L.map(l=>card(l,IDR(M.liq[l]),fN(M.cashTotal?M.liq[l]/M.cashTotal*100:0,1)+'% dari total')).join('')}</div>
+  <section><div class="sec"><h2>Dana & tabungan</h2></div><br>${table(['Deskripsi',['Nilai (Rp)','n'],'Likuiditas','Jenis aset','Catatan',''],rows,`<tr><td>Total</td><td class="n">${IDR(M.cashTotal)}</td><td></td><td></td><td></td><td></td></tr>`)}${add('cash','Tambah dana')}</section>
+  <section><div class="sec"><h2>Pocket</h2></div><br>${table(['Deskripsi',['Nilai (Rp)','n'],'Platform',''],prow,`<tr><td>Total</td><td class="n">${IDR(M.pocketTotal)}</td><td></td><td></td></tr>`)}${add('pocket','Tambah pocket')}</section>`;}
+
+function vInflow(){
+  const rows=S.inflow.map((t,i)=>{const prev=S.inflow[i-1], inflow=prev?t.inv-prev.inv:null, d=t.recap-t.inv;
+    return `<tr><td>${i+1}</td><td>${inp(`inflow.${i}.day`,t.day,'num')}</td><td>${inp(`inflow.${i}.month`,t.month)}</td><td>${inp(`inflow.${i}.recap`,t.recap,'num')}</td><td>${inp(`inflow.${i}.inv`,t.inv,'num')}</td><td>${inp(`inflow.${i}.mv`,t.mv,'num')}</td><td class="n">${inflow==null?'–':plTxt(inflow)}</td><td class="n">${plTxt(d)} ${chip(pctv(t.recap,t.inv))}</td><td>${del('inflow',i)}</td></tr>`}).join('');
+  const infl=S.inflow.slice(1).map((t,i)=>t.inv-S.inflow[i].inv), avg=infl.length?sum(infl,x=>x)/infl.length:0;
+  const last=S.inflow[S.inflow.length-1];
+  return `<div class="grid g3">${card('Rata-rata inflow per bulan',IDR(avg))}${last?card('Snapshot terakhir',IDR(last.recap),e(last.month)):''}${last?card('Profit / Loss bulan terakhir',plTxt(last.recap-last.inv)+' '+chip(pctv(last.recap,last.inv))):''}</div>
+  <section class="card"><h2>Perkembangan bulanan</h2><div class="chartbox"><canvas id="ch-inflow" aria-label="Grafik perkembangan bulanan"></canvas></div></section>
+  <section>${table(['No',['Tgl','n'],'Bulan',['All Recap','n'],['Investment','n'],['Market Value','n'],['Inflow','n'],['Profit / Loss','n'],''],rows)}
+  <div class="row-actions"><button class="btn pri" data-add="inflow">+ Tambah snapshot dari Dashboard</button></div>
+  <p class="note"><b>All Recap</b>: dana darurat + nilai investasi. <b>Investment</b>: total modal. <b>Market Value</b>: nilai investasi saat ini. <b>Inflow</b>: selisih Investment dengan bulan sebelumnya. Tombol di atas mengisi baris baru dengan angka Dashboard hari ini, lalu bisa diubah.</p></section>`;}
+
+function vOut(){
+  const rows=S.outflow.map((t,i)=>`<tr><td>${inp(`outflow.${i}.item`,t.item)}</td><td>${inp(`outflow.${i}.amt`,t.amt,'num')}</td><td>${inp(`outflow.${i}.src`,t.src)}</td><td>${del('outflow',i)}</td></tr>`).join('');
+  return `<div class="grid g3">${card('Total pengeluaran',IDR(sum(S.outflow,x=>x.amt)))}</div>
+  <section>${table(['Pengeluaran',['Jumlah (Rp)','n'],'Sumber dana',''],rows)}${add('outflow','Tambah pengeluaran')}</section>`;}
+
+function vJurnal(){
+  return `<div class="journal">${S.jurnal.map((t,i)=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div style="max-width:180px">${`<input class="f" type="date" aria-label="Tanggal" data-p="jurnal.${i}.date" data-t="text" value="${e(t.date)}">`}</div>${del('jurnal',i)}</div>
+    <div class="grid" style="margin-top:10px"><div><div class="label">Jurnal</div><textarea aria-label="Jurnal" data-p="jurnal.${i}.text" data-t="text">${e(t.text)}</textarea></div>
+    <div class="grid g3"><div><div class="label">Pros</div><textarea aria-label="Pros" data-p="jurnal.${i}.pros" data-t="text">${e(t.pros)}</textarea></div>
+    <div><div class="label">Cons</div><textarea aria-label="Cons" data-p="jurnal.${i}.cons" data-t="text">${e(t.cons)}</textarea></div>
+    <div><div class="label">Keterangan</div><textarea aria-label="Keterangan" data-p="jurnal.${i}.note" data-t="text">${e(t.note)}</textarea></div></div></div></div>`).join('')||'<div class="card empty">Belum ada jurnal.</div>'}</div>${add('jurnal','Tambah jurnal')}`;}
+
+function hcCalc(h){const yrs=Math.max(0,h.ret-h.age), fix=h.monthly*12+h.bonus, g=(+h.growth||0)/100;
+  const val=g?fix*(Math.pow(1+g,yrs)-1)/g:fix*yrs; return {yrs,fix,val};}
+function vHC(){
+  const f=(k,title)=>{const h=S.hc[k], c=hcCalc(h);
+    const row=(l,key,u)=>`<div class="field"><label class="label" for="hc-${k}-${key}">${l}</label><input class="f" id="hc-${k}-${key}" type="number" step="any" data-p="hc.${k}.${key}" data-t="num" value="${e(h[key])}"><div class="sub">${u}</div></div>`;
+    return `<section class="card"><h2>${title}</h2><div class="hc-in">${row('Umur','age','tahun')}${row('Pensiun','ret','tahun')}${row('Pendapatan','monthly','per bulan')}${row('Bonus','bonus','per tahun')}${row('Kenaikan income','growth','% per tahun')}</div>
+    <div class="grid g2" style="margin-top:14px">${card('Human capital',c.yrs+' tahun')}${card('Fix income',IDR(c.fix),'per tahun')}</div>
+    <div style="margin-top:14px" class="label">Value of human capital</div><div class="big" style="font-size:28px">${IDR(c.val)}</div></section>`;};
+  const p=S.hc.port, fin=p.cash+p.crypto+p.stock, kv=hcCalc(S.hc.kons).val, tot=kv+fin;
+  return `<div class="grid g2">${f('kons','Konservatif')}${f('opt','Optimis')}</div>
+  <section class="card"><h2>Portofolio (acuan perhitungan)</h2><div class="hc-in" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    ${[['Cash','cash'],['Crypto','crypto'],['Saham','stock']].map(([l,k])=>`<div class="field"><label class="label" for="pt-${k}">${l}</label><input class="f" id="pt-${k}" type="number" step="any" data-p="hc.port.${k}" data-t="num" value="${e(p[k])}"></div>`).join('')}</div>
+    <div class="grid g3" style="margin-top:14px">${card('Total portofolio',IDR(fin))}${card('Human capital (konservatif)',IDR(kv))}${card('Porsi portofolio dari total',fN(tot?fin/tot*100:0,2)+'%','Portofolio dibanding human capital + portofolio')}</div></section>
+  <p class="note">Pada skenario optimis, kenaikan income dihitung bertingkat per tahun. Isi 0 untuk melihat nilai tanpa kenaikan, sama seperti skenario konservatif.</p>`;}
+
+function vData(){
+  return `<section class="card"><h2>Cadangan & pemulihan</h2><p class="note">Data tersimpan otomatis. Unduh cadangan berkala dalam bentuk file JSON, atau pulihkan dari file cadangan sebelumnya.</p>
+  <div class="row-actions"><button class="btn pri" id="btn-export">Unduh cadangan (JSON)</button><label class="btn" for="file-import" style="cursor:pointer">Pulihkan dari file</label><input id="file-import" type="file" accept="application/json,.json" hidden><button class="btn" id="btn-reset">Kembalikan ke data Excel awal</button></div>
+  <p class="note" id="data-msg" role="status"></p></section>`;}
+
+const VIEWS={'dashboard':vDashboard,'saham-id':vIdx,'saham-us':vUS,'crypto':vCrypto,'cash':vCash,'inflow':vInflow,'pengeluaran':vOut,'jurnal':vJurnal,'human-capital':vHC,'data':vData};
+
+/* ---------- charts ---------- */
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function drawCharts(){
+  charts.forEach(c=>c.destroy()); charts=[];
+  if(typeof Chart==='undefined') return;
+  Chart.defaults.font.family=css('--font'); Chart.defaults.color=css('--muted');
+  const grid=css('--line'), jt=v=>fN(v/1e6,v%1e6?1:0)+' jt';
+  const M=calc();
+  const a=document.getElementById('ch-alloc');
+  if(a){const cl=M.cls.map((c,i)=>({c,i})).filter(x=>x.c.val>0);
+    charts.push(new Chart(a,{type:'doughnut',data:{labels:cl.map(x=>x.c.k),datasets:[{data:cl.map(x=>x.c.val),backgroundColor:cl.map(x=>css('--c'+(x.i+1))),borderColor:css('--surface'),borderWidth:2}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+c.label+': '+IDR(c.parsed)}}}}}));}
+  const p=document.getElementById('ch-plat');
+  if(p){const d=M.plat.filter(x=>x[1]>0);
+    charts.push(new Chart(p,{type:'bar',data:{labels:d.map(x=>x[0]),datasets:[{data:d.map(x=>x[1]),backgroundColor:css('--c1'),borderRadius:4,maxBarThickness:26}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+IDR(c.parsed.x)}}},scales:{x:{grid:{color:grid},ticks:{callback:jt}},y:{grid:{display:false}}}}}));}
+  const f=document.getElementById('ch-inflow');
+  if(f){const ds=(l,k,c)=>({label:l,data:S.inflow.map(x=>x[k]),borderColor:css(c),backgroundColor:css(c),tension:.25,pointRadius:3,borderWidth:2});
+    charts.push(new Chart(f,{type:'line',data:{labels:S.inflow.map(x=>String(x.month).replace(/ 20\d\d$/,'')),datasets:[ds('All Recap','recap','--c1'),ds('Investment','inv','--c2'),ds('Market Value','mv','--c3')]},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+IDR(c.parsed.y)}}},scales:{y:{grid:{color:grid},ticks:{callback:jt}},x:{grid:{display:false}}}}}));}
+}
+
+/* ---------- render & state ---------- */
+function render(){
+  const v=document.getElementById('view'), y=window.scrollY;
+  v.innerHTML=VIEWS[tab]();
+  document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':''}>${l}</button>`).join('');
+  drawCharts(); window.scrollTo(0,y);
+}
+function setSave(kind,text){const s=document.getElementById('save');s.className='save '+kind;s.lastElementChild.textContent=text}
+function persist(){
+  dirty=true; clearTimeout(saveTimer); setSave('', 'Menyimpan…');
+  saveTimer=setTimeout(async()=>{
+    const json=JSON.stringify(S); let ok=false, where='browser';
+    try{localStorage.setItem(LS_KEY,json);ok=true}catch(_){}
+    if(dbRef){try{await dbRef.set({json,at:new Date().toISOString()});ok=true;where='akun'}catch(_){ if(!ok) setSave('err','Gagal menyimpan'); return }}
+    setSave(ok?'ok':'err',ok?(where==='akun'?'Tersimpan di akun':'Tersimpan di browser ini'):'Tidak bisa menyimpan');
+  },500);
+}
+function setPath(path,val){const k=path.split('.');let o=S;for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=val}
+
+document.addEventListener('change',ev=>{
+  const t=ev.target;
+  if(t.id==='file-import'){importFile(t.files[0]);return}
+  if(!t.dataset||!t.dataset.p) return;
+  setPath(t.dataset.p, t.dataset.t==='num'?(parseFloat(t.value)||0):t.value);
+  persist(); render();
+});
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('button'); if(!b) return;
+  if(b.dataset.tab){go(b.dataset.tab);return}
+  if(b.dataset.add){getArr(b.dataset.add).push(NEW[b.dataset.add]());persist();render();return}
+  if(b.dataset.del){
+    if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Hapus?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='✕'}},2500);return}
+    const k=b.dataset.del.split('.'), i=+k.pop(); getArr(k.join('.')).splice(i,1); persist(); render(); return}
+  if(b.id==='btn-export') exportFile();
+  if(b.id==='btn-reset'){
+    if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Klik lagi untuk konfirmasi';setTimeout(()=>{b.dataset.armed='';b.textContent='Kembalikan ke data Excel awal'},3000);return}
+    S=clone(DEFAULT);persist();render();msg('Data dikembalikan ke isi Excel awal.')}
+});
+function msg(t){const m=document.getElementById('data-msg');if(m)m.textContent=t}
+
+/* ---------- live prices (connectors) ---------- */
+const CMC={BTC:1,ENA:30171,ASTER:36341,FET:3773,POND:7497,XPL:36645,HOLO:38309};
+const SKIP_SYM=['USDC','USDT','USD'];
+let priceBusy=false;
+function pmsg(t,bad){const m=document.getElementById('price-msg');if(m){m.textContent=t;m.style.color=bad?'var(--neg)':''}}
+function errText(er,srv){
+  switch(er&&er.code){
+    case 'server_not_connected': return srv+' belum terhubung. Hubungkan di Settings > Connectors di claude.ai.';
+    case 'needs_reauth': return 'Login '+srv+' kedaluwarsa. Hubungkan ulang di Settings > Connectors.';
+    case 'not_in_manifest': case 'approval_required': case 'consent_required': return 'Izin untuk '+srv+' belum diberikan. Tekan tombol lagi dan pilih Izinkan.';
+    case 'blocked_by_policy': return srv+' diblokir oleh kebijakan organisasi.';
+    case 'server_unavailable': return srv+' sedang tidak bisa dihubungi. Coba lagi sebentar lagi.';
+    default: return 'Gagal mengambil data dari '+srv+': '+((er&&er.message)||'kesalahan tidak dikenal');
+  }}
+function rowsOf(p){
+  if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){return[]}}
+  if(Array.isArray(p)) return p;
+  if(p&&p.headers&&p.rows) return p.rows.map(r=>Object.fromEntries(p.headers.map((h,i)=>[h,r[i]])));
+  return [];}
+async function updatePrices(){
+  if(priceBusy) return; priceBusy=true;
+  const btn=document.getElementById('btn-prices'); btn.disabled=true; pmsg('Mengambil harga…');
+  const notes=[]; let changed=false;
+  try{
+    let mcp=null; try{mcp=await claude.use('mcp')}catch(_){}
+    if(!mcp){pmsg('Pembaruan harga hanya aktif saat halaman dibuka di claude.ai.',true);return}
+    // 1. kurs USD/IDR
+    try{
+      const r=await mcp.callTool('Alpha Vantage MCP Server','CURRENCY_EXCHANGE_RATE',{from_currency:'USD',to_currency:'IDR',datatype:'json'},{cache:{refresh:true}});
+      let p=r.payload; if(typeof p==='string')p=JSON.parse(p);
+      const v=parseFloat(p['Realtime Currency Exchange Rate']['5. Exchange Rate']);
+      if(!(v>0)) throw {message:'format kurs tidak dikenali'};
+      S.usdidr=Math.round(v*100)/100; changed=true;
+    }catch(er){notes.push(errText(er,'Alpha Vantage'))}
+    // 2. harga crypto
+    const syms=new Set(['BTC']);
+    S.altPintu.forEach(t=>{if(t.status==='Holding'&&t.name)syms.add(t.name.toUpperCase())});
+    S.bybit.forEach(t=>{if(t.name)syms.add(t.name.toUpperCase())});
+    SKIP_SYM.forEach(s=>syms.delete(s));
+    S.cmcIds=S.cmcIds||{}; const ids=Object.assign({},CMC,S.cmcIds);
+    for(const s of [...syms].filter(s=>!ids[s])){
+      try{
+        const r=await mcp.callTool('CoinMarketCap','search_cryptos',{query:s,limit:3});
+        const row=rowsOf(r.payload).find(x=>String(x.symbol).toUpperCase()===s);
+        if(row){S.cmcIds[s]=ids[s]=+row.id;changed=true}else notes.push('Token '+s+' tidak ditemukan di CoinMarketCap, isi harganya manual.');
+      }catch(er){notes.push(errText(er,'CoinMarketCap'));break}
+    }
+    const have=[...syms].filter(s=>ids[s]);
+    try{
+      const r=await mcp.callTool('CoinMarketCap','get_crypto_quotes_latest',{id:have.map(s=>ids[s]).join(',')},{cache:{refresh:true}});
+      const byId={}; rowsOf(r.payload).forEach(x=>{byId[String(x.id)]=+x.price});
+      const px=s=>{const v=byId[String(ids[s.toUpperCase()])];return v>0?v:null};
+      const miss=[];
+      const b=px('BTC'); if(b){S.prices.btcUsd=b;S.prices.btcIdr=b*S.usdidr;changed=true}else miss.push('BTC');
+      S.altPintu.forEach(t=>{if(t.status!=='Holding'||!t.name||SKIP_SYM.includes(t.name.toUpperCase()))return;
+        const v=px(t.name); if(v){S.prices.pintu[t.name]=v*S.usdidr;changed=true}else if(!miss.includes(t.name))miss.push(t.name)});
+      S.bybit.forEach(t=>{if(!t.name||SKIP_SYM.includes(t.name.toUpperCase()))return;
+        const v=px(t.name); if(v){t.live=v;changed=true}else if(!miss.includes(t.name))miss.push(t.name)});
+      if(miss.length) notes.push('Tidak ada harga untuk: '+miss.join(', ')+'.');
+    }catch(er){notes.push(errText(er,'CoinMarketCap'))}
+    if(changed){S.priceDate=today();persist();render()}
+    const t=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':');
+    pmsg((changed?'Harga crypto dan kurs diperbarui pukul '+t+'. ':'Tidak ada harga yang berubah. ')+notes.join(' ')+(changed?' Harga saham IDX tetap manual.':''),!changed);
+  }finally{priceBusy=false;btn.disabled=false}
+}
+document.getElementById('btn-prices').addEventListener('click',updatePrices);
+async function exportFile(){
+  const data=JSON.stringify(S,null,1);
+  try{const d=await claude.use('downloads'); if(!d) throw 0; await d.save({filename:'assets-tracker-'+today()+'.json',data}); msg('Cadangan diunduh.')}
+  catch(_){try{await navigator.clipboard.writeText(data);msg('Unduhan tidak tersedia di sini. Isi cadangan sudah disalin ke clipboard.')}catch(__){msg('Unduhan dan salin tidak tersedia di tampilan ini.')}}
+}
+function importFile(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||o.v!==1||!o.stockId)throw 0;S=o;persist();render();msg('Data berhasil dipulihkan.')}catch(_){msg('File tidak dikenali sebagai cadangan Assets Tracker.')}};r.readAsText(f)}
+function go(k){tab=k;if(location.hash!=='#'+k)location.hash=k;render();window.scrollTo(0,0)}
+window.addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(VIEWS[k]&&k!==tab){tab=k;render()}});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>render());
+new MutationObserver(()=>render()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ---------- boot ---------- */
+(function boot(){
+  const d=new Date(); document.getElementById('today').textContent='Hari ini '+d.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'});
+  let saved=null; try{saved=JSON.parse(localStorage.getItem(LS_KEY))}catch(_){}
+  S=(saved&&saved.v===1)?saved:clone(DEFAULT);
+  if(!S.priceDate) S.priceDate=S.updated||today();
+  const k=location.hash.slice(1); if(VIEWS[k]) tab=k;
+  render(); setSave('','Siap');
+  const t=setTimeout(()=>{if(!dbRef)setSave('ok','Tersimpan di browser ini')},10000);
+  (async()=>{
+    try{
+      const db=await claude.use('db'); if(!db) return;
+      const ref=db.doc('tracker/state'); const snap=await ref.get(); clearTimeout(t);
+      if(snap.exists&&!dirty){try{const o=JSON.parse(snap.data().json);if(o&&o.v===1){S=o;if(!S.priceDate)S.priceDate=today();render()}}catch(_){}}
+      dbRef=ref; setSave('ok','Tersimpan di akun');
+    }catch(_){}
+  })();
+})();
+</script>
+
+</body></html>
